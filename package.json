@@ -1,0 +1,18 @@
+{
+  "name": "club-jwt-demo",
+  "version": "1.0.0",
+  "description": "Lightweight JWT authentication demo with customizable security settings",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node server.js"
+  },
+  "keywords": ["jwt", "authentication", "demo", "security"],
+  "author": "",
+  "license": "MIT",
+  "dependencies": {
+    "express": "^4.18.2",
+    "jsonwebtoken": "^9.0.2",
+    "body-parser": "^1.20.2"
+  }
+}

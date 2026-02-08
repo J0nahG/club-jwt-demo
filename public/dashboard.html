@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dashboard - JWT Demo</title>
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+    <div class="container">
+        <div class="card dashboard-card">
+            <div class="header-section">
+                <h1>📊 Dashboard</h1>
+                <button id="logoutBtn" class="btn btn-secondary">Logout</button>
+            </div>
+            
+            <div id="dashboardContent">
+                <div class="loading">Loading...</div>
+            </div>
+            
+            <div id="message" class="message"></div>
+            
+            <div class="jwt-info">
+                <h3>🔑 JWT Token Info</h3>
+                <div class="token-display">
+                    <p><strong>Your Token:</strong></p>
+                    <textarea id="tokenDisplay" readonly></textarea>
+                    <button id="copyTokenBtn" class="btn btn-small">Copy Token</button>
+                    <button id="decodeTokenBtn" class="btn btn-small">Decode Token</button>
+                </div>
+                <div id="decodedToken" class="decoded-token"></div>
+            </div>
+        </div>
+    </div>
+    
+    <script src="app.js"></script>
+    <script>
+        // Check authentication on load
+        if (!getToken()) {
+            window.location.href = '/';
+        }
+        
+        // Load dashboard data
+        loadDashboard();
+        
+        // Display current token
+        document.getElementById('tokenDisplay').value = getToken() || '';
+        
+        // Logout handler
+        document.getElementById('logoutBtn').addEventListener('click', () => {
+            logout();
+        });
+        
+        // Copy token handler
+        document.getElementById('copyTokenBtn').addEventListener('click', () => {
+            const tokenDisplay = document.getElementById('tokenDisplay');
+            tokenDisplay.select();
+            document.execCommand('copy');
+            showMessage('Token copied to clipboard!', 'success');
+        });
+        
+        // Decode token handler
+        document.getElementById('decodeTokenBtn').addEventListener('click', async () => {
+            await decodeToken();
+        });
+    </script>
+</body>
+</html>
