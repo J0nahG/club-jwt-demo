@@ -142,7 +142,7 @@ Open http://localhost:3000 in your browser.
 
 **Description:** Server accepts tokens signed with different algorithms.
 
-**Current Setting:** `algorithms: ['HS256', 'HS512']`
+**Current Setting:** `algorithms: ['HS256', 'HS512', 'none']`
 
 **Attack Path:**
 Algorithm confusion attacks occur when servers accept multiple signature algorithms:
@@ -159,7 +159,7 @@ Algorithm confusion attacks occur when servers accept multiple signature algorit
 - Try creating tokens with HS256 and HS512
 - Both will be accepted (currently accepts HS256 and HS512)
 
-**Note:** Modern JWT libraries intentionally block the `'none'` algorithm as it requires additional server-side configuration to accept. This demo focuses on realistic vulnerabilities.
+**Note:** This demo explicitly allows the `'none'` algorithm and will accept unsigned tokens when configured.
 
 ---
 

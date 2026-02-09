@@ -31,7 +31,7 @@ const JWT_CONFIG = {
     // VULNERABILITY #4: Not validating algorithms strictly
     // Multiple algorithms can enable algorithm confusion attacks
     VERIFY_OPTIONS: {
-        algorithms: ['HS256', 'HS512'], // VULNERABLE: accepts multiple algorithms
+        algorithms: ['HS256', 'HS512', 'none'], // VULNERABLE: accepts multiple algorithms
         ignoreExpiration: true, // VULNERABLE: accepts expired tokens
     },
     
@@ -43,6 +43,81 @@ const JWT_CONFIG = {
     // Allows attackers to forge JWTs via password registration
     USE_SECRET_FOR_PASSWORD_HASHING: true, // VULNERABLE: CRITICAL!
 };
+
+function base64UrlEncode(value) {
+    return Buffer.from(JSON.stringify(value))
+        .toString('base64')
+        .replace(/=/g, '')
+        .replace(/\+/g, '-')
+        .replace(/\//g, '_');
+}
+
+function resolveExpiration(expiresIn) {
+    if (!expiresIn) {
+        return null;
+    }
+
+    const nowSeconds = Math.floor(Date.now() / 1000);
+
+    if (typeof expiresIn === 'number') {
+        return nowSeconds + expiresIn;
+    }
+
+    if (typeof expiresIn === 'string') {
+        const trimmed = expiresIn.trim();
+        const plainSeconds = Number(trimmed);
+        if (!Number.isNaN(plainSeconds)) {
+            return nowSeconds + plainSeconds;
+        }
+
+        const match = trimmed.match(/^(\d+)([smhd])$/);
+        if (match) {
+            const amount = Number(match[1]);
+            const unit = match[2];
+            const multipliers = { s: 1, m: 60, h: 3600, d: 86400 };
+            return nowSeconds + amount * multipliers[unit];
+        }
+    }
+
+    throw new Error('Unsupported expiresIn format for none algorithm');
+}
+
+function signToken(payload, algorithm, expiresIn) {
+    if (algorithm === 'none') {
+        const header = { alg: 'none', typ: 'JWT' };
+        const extendedPayload = { ...payload };
+        const exp = resolveExpiration(expiresIn);
+        if (exp) {
+            extendedPayload.exp = exp;
+        }
+
+        return `${base64UrlEncode(header)}.${base64UrlEncode(extendedPayload)}.`;
+    }
+
+    const tokenOptions = {
+        algorithm
+    };
+
+    if (expiresIn) {
+        tokenOptions.expiresIn = expiresIn;
+    }
+
+    return jwt.sign(payload, JWT_CONFIG.SECRET, tokenOptions);
+}
+
+function verifyToken(token) {
+    const decoded = jwt.decode(token, { complete: true });
+
+    if (!decoded || !decoded.header) {
+        throw new Error('Invalid token format');
+    }
+
+    if (decoded.header.alg === 'none' && JWT_CONFIG.VERIFY_OPTIONS.algorithms.includes('none')) {
+        return decoded.payload;
+    }
+
+    return jwt.verify(token, JWT_CONFIG.SECRET, JWT_CONFIG.VERIFY_OPTIONS);
+}
 
 // MISCONFIGURATION #6: Secret exposed in client-side code or version control
 // Never commit secrets to git or send them to the client!
@@ -97,16 +172,7 @@ app.post('/api/login', (req, res) => {
         ...(JWT_CONFIG.INCLUDE_SENSITIVE_DATA && { passwordHash: user.password })
     };
     
-    const tokenOptions = {
-        algorithm: JWT_CONFIG.ALGORITHM
-    };
-    
-    // MISCONFIGURATION: No expiration if not set
-    if (JWT_CONFIG.EXPIRATION) {
-        tokenOptions.expiresIn = JWT_CONFIG.EXPIRATION;
-    }
-    
-    const token = jwt.sign(payload, JWT_CONFIG.SECRET, tokenOptions);
+    const token = signToken(payload, JWT_CONFIG.ALGORITHM, JWT_CONFIG.EXPIRATION);
     
     res.json({
         token,
@@ -156,16 +222,7 @@ app.post('/api/register', (req, res) => {
         ...(JWT_CONFIG.INCLUDE_SENSITIVE_DATA && { passwordHash: newUser.password })
     };
     
-    const tokenOptions = {
-        algorithm: JWT_CONFIG.ALGORITHM
-    };
-    
-    // MISCONFIGURATION: No expiration if not set
-    if (JWT_CONFIG.EXPIRATION) {
-        tokenOptions.expiresIn = JWT_CONFIG.EXPIRATION;
-    }
-    
-    const token = jwt.sign(payload, JWT_CONFIG.SECRET, tokenOptions);
+    const token = signToken(payload, JWT_CONFIG.ALGORITHM, JWT_CONFIG.EXPIRATION);
     
     res.json({
         token,
@@ -189,7 +246,7 @@ function authenticateToken(req, res, next) {
     
     try {
         // Verify token with configured options
-        const verified = jwt.verify(token, JWT_CONFIG.SECRET, JWT_CONFIG.VERIFY_OPTIONS);
+        const verified = verifyToken(token);
         req.user = verified;
         
         // MISCONFIGURATION #7: Not validating token claims
@@ -259,20 +316,13 @@ app.post('/api/test/sign', (req, res) => {
     }
     
     try {
-        const tokenOptions = {
-            algorithm: algorithm || JWT_CONFIG.ALGORITHM
-        };
-        
-        if (expiresIn) {
-            tokenOptions.expiresIn = expiresIn;
-        }
-        
-        const token = jwt.sign(payload, JWT_CONFIG.SECRET, tokenOptions);
+        const selectedAlgorithm = algorithm || JWT_CONFIG.ALGORITHM;
+        const token = signToken(payload, selectedAlgorithm, expiresIn);
         
         res.json({
             token,
             payload,
-            algorithm: tokenOptions.algorithm,
+            algorithm: selectedAlgorithm,
             expiresIn: expiresIn || 'none',
             warning: 'TEMPORARY TESTING ENDPOINT - Remove in production!'
         });
